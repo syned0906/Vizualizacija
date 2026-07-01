@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nezaposlenost mladih — Europa</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --bg:       #eef5fb;
+      --surface:  rgba(255,255,255,0.78);
+      --card:     rgba(255,255,255,0.86);
+      --card-2:   rgba(255,255,255,0.96);
+      --border:   rgba(30,41,59,0.12);
+      --text:     #102033;
+      --muted:    #64748b;
+      --dim:      #cbd5e1;
+      --accent-m: #0284c7;
+      --accent-f: #e11d48;
+      --accent-t: #7c3aed;
+      --success:  #059669;
+      --warn:     #d97706;
+      --radius:   20px;
+      --shadow:   0 18px 46px rgba(15,23,42,0.12);
+      --glow:     0 0 0 1px rgba(2,132,199,0.08), 0 18px 46px rgba(15,23,42,0.10);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background:
+        radial-gradient(900px 500px at 6% -5%, rgba(14,165,233,0.22) 0%, transparent 62%),
+        radial-gradient(760px 520px at 92% 0%, rgba(124,58,237,0.14) 0%, transparent 62%),
+        linear-gradient(180deg, #f8fbff 0%, #eef6ff 48%, #e8f1fb 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    
+    .app {
+      min-height: 100vh;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 22px clamp(14px, 3vw, 34px) 46px;
+    }
+
+    
+    .sidebar {
+      background: rgba(255,255,255,0.76);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 10px);
+      padding: 18px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      position: sticky;
+      top: 14px;
+      z-index: 20;
+      box-shadow: var(--shadow);
+      margin: 0 auto 22px;
+    }
+
+    .brand {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.35rem;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .brand em { color: var(--accent-m); font-style: normal; text-shadow: 0 0 26px rgba(56,189,248,0.45); }
+
+    .sidebar-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    
+    .live-year-block {
+      background: linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.035));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .live-year-block .lbl {
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .live-year-block .big-year {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 800;
+      line-height: 1;
+      color: var(--accent-m);
+      transition: color 0.3s;
+    }
+    .live-year-block .big-year.playing { color: var(--accent-t); }
+
+    
+    .ctrl-section { width: min(920px, 100%); display: grid; grid-template-columns: 1fr 1.45fr 1fr 1fr; gap: 12px; align-items: end; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .ctrl-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .play-btn {
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--accent-m), var(--accent-t));
+      box-shadow: 0 12px 28px rgba(56,189,248,0.22);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: opacity 0.2s, transform 0.2s;
+      width: 100%;
+    }
+    .play-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--dim);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      background: var(--accent-m);
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56,189,248,0.5);
+    }
+
+    .sex-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      flex: 1;
+      min-width: 54px;
+      padding: 10px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .pill.m.active { border-color: var(--accent-m); color: var(--accent-m); background: rgba(56,189,248,0.10); }
+    .pill.f.active { border-color: var(--accent-f); color: var(--accent-f); background: rgba(251,113,133,0.10); }
+    .pill.t.active { border-color: var(--accent-t); color: var(--accent-t); background: rgba(167,139,250,0.10); }
+
+    .sort-wrap { display: flex; gap: 6px; }
+    .sort-btn {
+      flex: 1;
+      padding: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+      transition: all 0.2s;
+    }
+    .sort-btn:hover { border-color: var(--text); color: var(--text); }
+
+    
+    .main {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    
+    .hero {
+      background:
+        linear-gradient(135deg, rgba(14,165,233,0.12), transparent 42%),
+        linear-gradient(180deg, rgba(255,255,255,0.96), rgba(255,255,255,0.72));
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 6px);
+      padding: 30px 34px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.4rem, 3vw, 2.2rem);
+      letter-spacing: -0.03em;
+      background: linear-gradient(100deg, #102033 35%, #0284c7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p { color: var(--muted); font-size: 0.75rem; margin-top: 6px; }
+    .hero-year {
+      font-family: 'Syne', sans-serif;
+      font-size: 4rem;
+      font-weight: 800;
+      color: var(--accent-m);
+      min-width: 120px;
+      text-align: right;
+      line-height: 1;
+      transition: color 0.4s;
+    }
+    .hero-year.playing { color: var(--accent-t); }
+
+    
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .stat-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.035));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: 0 16px 38px rgba(15,23,42,0.10);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-card .sc-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .stat-card .sc-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1.1;
+      transition: all 0.4s;
+    }
+    .stat-card .sc-country {
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .sc-val.sc-max { color: var(--accent-f); }
+    .sc-val.sc-min { color: var(--success); }
+    .sc-val.sc-avg { color: var(--accent-m); }
+
+    
+    .dash-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.05fr) minmax(330px, 0.95fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    
+    #piePanel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .panel {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.98), rgba(239,247,255,0.92));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--glow);
+    }
+    .panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(460px 190px at 18% 0%, rgba(14,165,233,0.10), transparent 64%);
+    }
+    .panel > * { position: relative; z-index: 1; }
+    .panel-title {
+      font-size: 0.82rem;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: #334155;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    
+    .country-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(56,189,248,0.10);
+      border: 1px solid rgba(56,189,248,0.35);
+      color: var(--accent-m);
+      padding: 3px 10px; border-radius: 100px;
+      font-size: 10px; margin-left: 8px;
+    }
+    .country-chip button {
+      background: none; border: none; color: var(--accent-m);
+      cursor: pointer; font-size: 14px; line-height: 1; padding: 0;
+    }
+
+    
+    .pie-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; justify-content: center; }
+    .pie-legend-item { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+    .pie-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    
+    .scatter-legend {
+      display: flex;
+      gap: 14px 22px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.62);
+    }
+    .scatter-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #334155;
+      font-weight: 500;
+    }
+    .sleg-line { width: 24px; height: 3px; }
+
+    svg { width: 100%; height: auto; }
+
+    .map-shell { display: flex; flex-direction: column; gap: 12px; }
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 10px;
+      border-top: 1px solid rgba(148,163,184,0.12);
+      padding-top: 12px;
+    }
+    .legend-scale { display: flex; align-items: center; gap: 8px; }
+    .legend-gradient {
+      width: min(220px, 36vw);
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(100,116,139,0.22);
+      background: linear-gradient(90deg, #1a2540, #38bdf8);
+    }
+    .legend-nodata { display: inline-flex; align-items: center; gap: 8px; }
+    .nodata-swatch {
+      width: 24px; height: 14px; border-radius: 4px;
+      border: 1px solid rgba(148,163,184,0.35);
+      background: repeating-linear-gradient(135deg, rgba(148,163,184,0.18) 0 3px, rgba(226,232,240,0.90) 3px 7px);
+    }
+    .map-country { transition: filter 0.18s ease, opacity 0.18s ease; }
+    .map-country:hover { filter: drop-shadow(0 0 10px rgba(125,211,252,0.42)); }
+    .map-country.no-data { opacity: 0.78; }
+
+    .map-shell {
+      background:
+        linear-gradient(180deg, rgba(248,252,255,0.98), rgba(232,243,255,0.94));
+    }
+    #piePanel, #barPanel, #linePanel, .panel:last-of-type {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.98), rgba(245,249,255,0.94));
+    }
+
+    
+    .tip {
+      position: fixed;
+      background: rgba(255,255,255,0.96);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 11px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 999;
+      line-height: 1.65;
+    }
+    .scatter-tip {
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    
+    @media (max-width: 1100px) {
+      .sidebar { position: static; grid-template-columns: 1fr; align-items: stretch; }
+      .ctrl-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 800px) {
+      .dash-grid { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: 1fr; }
+      .app { padding: 14px; }
+      .hero { flex-direction: column; align-items: flex-start; }
+      .ctrl-section { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  
+  <aside class="sidebar">
+    
+    <div class="ctrl-section">
+      <div class="ctrl-group">
+        <button class="play-btn" id="playPause">▶ Pokreni animaciju</button>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Godina</span>
+        <input type="range" id="yearSlider">
+        <span id="yearLabel" style="font-size:0.8rem;color:var(--muted)"></span>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Spol</span>
+        <div class="sex-pills">
+          <button class="pill m" data-sex="Males">♂</button>
+          <button class="pill t active" data-sex="Total">⚤</button>
+          <button class="pill f" data-sex="Females">♀</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Sortiranje (top 5)</span>
+        <div class="sort-wrap">
+          <button class="sort-btn" id="sortDesc" title="Prikaži države s najvišom stopom">↑ Visoko</button>
+          <button class="sort-btn" id="sortAsc" title="Prikaži države s najnižom stopom">↓ Nisko</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  
+  <main class="main">
+
+    
+    <div class="hero">
+      <div>
+        <h1>Nezaposlenost mladih u Europi</h1>
+        <p>Eurostat · estat_tesem140 · višedimenzionalni prikaz</p>
+      </div>
+      <div class="hero-year" id="heroYear">—</div>
+    </div>
+
+    
+    <div class="stats-row">
+      <div class="stat-card">
+        <span class="sc-label">EU prosjek</span>
+        <span class="sc-val sc-avg" id="statAvg">—</span>
+        <span class="sc-country" id="statAvgSub">sve države</span>
+      </div>
+      <div class="stat-card">
+        <span class="sc-label">Najviša stopa</span>
+        <span class="sc-val sc-max" id="statMax">—</span>
+        <span class="sc-country" id="statMaxC">—</span>
+      </div>
+      <div class="stat-card">
+        <span class="sc-label">Najniža stopa</span>
+        <span class="sc-val sc-min" id="statMin">—</span>
+        <span class="sc-country" id="statMinC">—</span>
+      </div>
+    </div>
+
+    
+    <div class="dash-grid">
+      <div class="panel map-shell">
+        <div class="panel-title">Geografska karta Europe</div>
+        <svg id="mapSvg"></svg>
+      </div>
+
+      <div class="right-col">
+        <div class="panel" id="piePanel">
+          <div class="panel-title">Spolna raspodjela</div>
+          <svg id="pieSvg"></svg>
+          <div class="pie-legend">
+            <div class="pie-legend-item"><div class="pie-dot" style="background:var(--accent-m)"></div>Muškarci</div>
+            <div class="pie-legend-item"><div class="pie-dot" style="background:var(--accent-f)"></div>Žene</div>
+          </div>
+        </div>
+
+        <div class="panel" id="barPanel">
+          <div class="panel-title">Top 5 država</div>
+          <svg id="barSvg"></svg>
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="panel" id="linePanel" style="display:none;">
+      <div class="panel-title" style="display:flex;align-items:center;">
+        Trend nezaposlenosti — <span class="country-chip"><span id="chipName">—</span><button id="closeCountry">×</button></span>
+      </div>
+      <svg id="lineSvg"></svg>
+    </div>
+
+    
+    <div class="panel">
+      <div class="panel-title">Scatter — Muškarci vs. Žene (sve države, odabrana godina)</div>
+      <svg id="scatterSvg"></svg>
+      <div class="scatter-legend">
+        <div class="scatter-legend-item"><div class="sleg-line" style="background:var(--border)"></div><span>Dijagonala pariteta</span></div>
+        <div class="scatter-legend-item"><div class="pie-dot" style="background:var(--accent-f)"></div><span>Veća nezaposlenost žena</span></div>
+        <div class="scatter-legend-item"><div class="pie-dot" style="background:var(--accent-m)"></div><span>Veća nezaposlenost muškaraca</span></div>
+        <div class="scatter-legend-item"><div class="pie-dot" style="background:var(--accent-t)"></div><span>Odabrana država</span></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+  let currentZoom = null, isPlaying = false, animationInterval;
+  let currentYear, currentSex = "Total", sortOrder = "desc", selectedCountry = null, hoveredMapCountry = null;
+
+  const tip = d3.select("#tip");
+  function showTip(event, html) {
+    tip.html(html).style("opacity", 1)
+      .style("left", (event.clientX + 14) + "px")
+      .style("top",  (event.clientY - 36) + "px");
+  }
+  function hideTip() { tip.style("opacity", 0); }
+
+  function updateStats(cleanedData) {
+    const yd = cleanedData.filter(d => d.year === currentYear && d.sex === currentSex);
+    if (!yd.length) return;
+
+    const maxD = yd.reduce((a,b) => b.unemploymentRate > a.unemploymentRate ? b : a);
+    const minD = yd.reduce((a,b) => b.unemploymentRate < a.unemploymentRate ? b : a);
+    const avg  = d3.mean(yd, d => d.unemploymentRate);
+
+    const fmtVal = v => v.toFixed(1) + "%";
+
+    ["heroYear"].forEach(id => {
+      const el = document.getElementById(id);
+      el.textContent = currentYear;
+      el.classList.toggle("playing", isPlaying);
+    });
+
+    document.getElementById("statAvg").textContent  = fmtVal(avg);
+    document.getElementById("statMax").textContent  = fmtVal(maxD.unemploymentRate);
+    document.getElementById("statMaxC").textContent = maxD.country;
+    document.getElementById("statMin").textContent  = fmtVal(minD.unemploymentRate);
+    document.getElementById("statMinC").textContent = minD.country;
+  }
+
+  Promise.all([
+    d3.json("https://raw.githubusercontent.com/leakyMirror/map-of-europe/master/GeoJSON/europe.geojson"),
+    d3.csv("estat_tesem140_en.csv")
+  ]).then(([geojson, raw]) => {
+
+    const cleanedData = raw
+      .filter(d => d.geo && d.TIME_PERIOD && d.sex && d.OBS_VALUE)
+      .map(d => ({
+        country: d.geo,
+        year: +d.TIME_PERIOD,
+        sex: d.sex,
+        unemploymentRate: isNaN(+d.OBS_VALUE) ? null : +d.OBS_VALUE
+      }))
+      .filter(d => d.unemploymentRate !== null);
+
+    const years = [...new Set(cleanedData.map(d=>d.year))].filter(y=>y>=2009).sort();
+
+    const W=800, H=580;
+    const projection = d3.geoMercator().fitSize([W,H], geojson);
+    const pathGen = d3.geoPath().projection(projection);
+    const maxRate = d3.max(cleanedData, d=>d.unemploymentRate);
+    const colorScale = d3.scaleSequential(t =>
+      d3.interpolateLab("#eef8ff", "#0369a1")(Math.pow(t, 0.85))
+    ).domain([0, maxRate]);
+    const mapSvg = d3.select("#mapSvg").attr("viewBox",`0 0 ${W} ${H}`);
+    const defs = mapSvg.append("defs");
+    const noDataPattern = defs.append("pattern")
+      .attr("id", "noDataPattern")
+      .attr("patternUnits", "userSpaceOnUse")
+      .attr("width", 8)
+      .attr("height", 8)
+      .attr("patternTransform", "rotate(45)");
+    noDataPattern.append("rect")
+      .attr("width", 8).attr("height", 8)
+      .attr("fill", "#e2e8f0");
+    noDataPattern.append("line")
+      .attr("x1", 0).attr("y1", 0).attr("x2", 0).attr("y2", 8)
+      .attr("stroke", "rgba(71,85,105,0.55)")
+      .attr("stroke-width", 2);
+
+    const slider = d3.select("#yearSlider")
+      .attr("min",years[0]).attr("max",years[years.length-1])
+      .attr("value",years[0]).attr("step",1);
+    const yearLabel = d3.select("#yearLabel").text(years[0]);
+    currentYear = years[0];
+
+    function updateAll() {
+      updateStats(cleanedData);
+      updateMap();
+      if (selectedCountry) updateLineChart();
+      else updateBarChart();
+      updatePieChart();
+      updateScatterChart();
+    }
+
+    function updateMap() {
+      const yd = cleanedData.filter(d=>d.year===currentYear&&d.sex===currentSex);
+      const cMap = new Map(yd.map(d=>[d.country, d.unemploymentRate]));
+      const tooltipHtml = name => {
+        const v = cMap.get(name);
+        return `<b>${name}</b><br>${v != null ? v.toFixed(1) + "%" : "Nema podataka"}`;
+      };
+      const normalStrokeWidth = d => cMap.has(d.properties.NAME) ? 0.75 : 0.9;
+
+      if (hoveredMapCountry) {
+        tip.html(tooltipHtml(hoveredMapCountry));
+      }
+
+      mapSvg.selectAll("path").data(geojson.features, d=>d.properties.NAME)
+        .join(
+          enter => enter.append("path")
+            .attr("class", d=>`map-country ${cMap.has(d.properties.NAME) ? "has-data" : "no-data"}`)
+            .attr("d", pathGen)
+            .attr("fill", d=>cMap.has(d.properties.NAME)?colorScale(cMap.get(d.properties.NAME)):"url(#noDataPattern)")
+            .attr("stroke", "#000")
+            .attr("stroke-width", normalStrokeWidth),
+          update => update
+            .attr("class", d=>`map-country ${cMap.has(d.properties.NAME) ? "has-data" : "no-data"}`)
+        )
+        .on("mouseover",(ev,d)=>{
+          hoveredMapCountry = d.properties.NAME;
+          showTip(ev, tooltipHtml(hoveredMapCountry));
+          d3.select(ev.currentTarget)
+            .interrupt()
+            .attr("stroke", "#000")
+            .attr("stroke-width", 1.6);
+        })
+        .on("mousemove",(ev,d)=>{
+          hoveredMapCountry = d.properties.NAME;
+          showTip(ev, tooltipHtml(hoveredMapCountry));
+        })
+        .on("mouseout",(ev,d)=>{
+          hoveredMapCountry = null;
+          hideTip();
+          d3.select(ev.currentTarget)
+            .interrupt()
+            .attr("stroke", "#000")
+            .attr("stroke-width", normalStrokeWidth(d));
+        })
+        .on("click",(ev,d)=>onCountryClick(ev,d))
+        .transition().duration(400)
+        .attr("fill",d=>{
+          if (d.properties.NAME===selectedCountry) return "#7dd3fc";
+          return cMap.has(d.properties.NAME)?colorScale(cMap.get(d.properties.NAME)):"url(#noDataPattern)";
+        })
+        .attr("stroke", "#000")
+        .attr("stroke-width", d=>d.properties.NAME === hoveredMapCountry ? 1.6 : normalStrokeWidth(d));
+    }
+
+    function onCountryClick(ev,d){
+      const name = d.properties.NAME;
+      if (selectedCountry===name){
+        selectedCountry=null; currentZoom=null;
+        mapSvg.transition().duration(600).call(zoom.transform,d3.zoomIdentity);
+        d3.select("#linePanel").style("display","none");
+        d3.select("#barPanel").style("display","block");
+        d3.select("#chipName").text("—");
+        updateAll();
+      } else {
+        selectedCountry=name; currentZoom=name;
+        const [[x0,y0],[x1,y1]] = pathGen.bounds(d);
+        const sc = Math.max(1,Math.min(8,0.85/Math.max((x1-x0)/W,(y1-y0)/H)));
+        const tx = [W/2-sc*(x0+x1)/2, H/2-sc*(y0+y1)/2];
+        mapSvg.transition().duration(700)
+          .call(zoom.transform,d3.zoomIdentity.translate(tx[0],tx[1]).scale(sc));
+        d3.select("#linePanel").style("display","block");
+        d3.select("#barPanel").style("display","none");
+        d3.select("#chipName").text(name);
+        updateAll();
+      }
+    }
+
+    function updateBarChart(){
+      const svg=d3.select("#barSvg"); svg.selectAll("*").remove();
+      const data=cleanedData.filter(d=>d.year===currentYear&&d.sex===currentSex)
+        .sort((a,b)=>sortOrder==="desc"?b.unemploymentRate-a.unemploymentRate:a.unemploymentRate-b.unemploymentRate)
+        .slice(0,5);
+
+      const m={top:10,right:50,bottom:10,left:90}, bW=300-m.left-m.right, bH=190-m.top-m.bottom;
+      svg.attr("viewBox",`0 0 300 190`);
+      const g=svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+      const x=d3.scaleLinear().domain([0,d3.max(data,d=>d.unemploymentRate)*1.1]).range([0,bW]);
+      const y=d3.scaleBand().domain(data.map(d=>d.country)).range([0,bH]).padding(0.22);
+
+      g.append("g").call(d3.axisLeft(y).tickSize(0)).select(".domain").remove();
+      g.selectAll(".tick text").style("fill","#94a3b8").style("font-size","10px").attr("dx","-4");
+
+      g.selectAll("rect").data(data).enter().append("rect")
+        .attr("y",d=>y(d.country)).attr("height",y.bandwidth()).attr("rx",3)
+        .attr("fill",d=>d.country===selectedCountry?"#7dd3fc":"var(--accent-m)")
+        .attr("opacity",0.82).attr("width",0)
+        .on("mouseover",(ev,d)=>showTip(ev,`${d.country}: ${d.unemploymentRate.toFixed(1)}%`))
+        .on("mouseout",hideTip)
+        .transition().duration(700).ease(d3.easeCubicOut).attr("width",d=>x(d.unemploymentRate));
+
+      g.selectAll(".val").data(data).enter().append("text").attr("class","val")
+        .attr("y",d=>y(d.country)+y.bandwidth()/2+4)
+        .attr("x",d=>x(d.unemploymentRate)+4)
+        .style("font-size","9px").style("fill","var(--muted)")
+        .text(d=>d.unemploymentRate.toFixed(1)+"%");
+    }
+
+    function updatePieChart(){
+      const svg=d3.select("#pieSvg"); svg.selectAll("*").remove();
+      const pw=220, r=78, ph=r*2+10;
+      svg.attr("viewBox",`0 0 ${pw} ${ph}`);
+      const g=svg.append("g").attr("transform",`translate(${pw/2},${ph/2})`);
+
+      let pieData;
+      if (selectedCountry){
+        const cd=cleanedData.filter(d=>d.country===selectedCountry&&d.year===currentYear&&(d.sex==="Males"||d.sex==="Females"));
+        pieData=[{sex:"Males",v:cd.find(d=>d.sex==="Males")?.unemploymentRate||0},{sex:"Females",v:cd.find(d=>d.sex==="Females")?.unemploymentRate||0}];
+      } else {
+        const md=cleanedData.filter(d=>d.year===currentYear&&d.sex==="Males");
+        const fd=cleanedData.filter(d=>d.year===currentYear&&d.sex==="Females");
+        pieData=[{sex:"Males",v:md.length?d3.mean(md,d=>d.unemploymentRate):0},{sex:"Females",v:fd.length?d3.mean(fd,d=>d.unemploymentRate):0}];
+      }
+      const total=d3.sum(pieData,d=>d.v);
+      if(!total){g.append("text").text("N/A").style("fill","var(--muted)").attr("text-anchor","middle");return;}
+
+      const pie=d3.pie().value(d=>d.v).sort(null);
+      const arc=d3.arc().innerRadius(r*0.52).outerRadius(r);
+      const arcH=d3.arc().innerRadius(r*0.52).outerRadius(r*1.08);
+
+      const arcs=g.selectAll("g").data(pie(pieData)).enter().append("g");
+      arcs.append("path")
+        .attr("fill",d=>d.data.sex==="Males"?"var(--accent-m)":"var(--accent-f)")
+        .attr("opacity",0.88)
+        .on("mouseover",function(ev,d){
+          d3.select(this).transition().duration(150).attr("d",arcH);
+          const pct=((d.data.v/total)*100).toFixed(1);
+          showTip(ev,`${d.data.sex==="Males"?"Muškarci":"Žene"}: ${pct}%`);
+        })
+        .on("mouseout",function(){d3.select(this).transition().duration(150).attr("d",arc);hideTip();})
+        .transition().duration(800).ease(d3.easeCubicOut)
+        .attrTween("d",function(d){
+          const i=d3.interpolate({startAngle:d.startAngle,endAngle:d.startAngle},d);
+          return t=>arc(i(t));
+        });
+
+      arcs.append("text")
+        .attr("transform",d=>`translate(${arc.centroid(d)})`)
+        .attr("text-anchor","middle").attr("dy","0.35em")
+        .style("fill","#fff").style("font-size","11px").style("font-weight","bold").style("opacity",0)
+        .text(d=>{ const p=((d.data.v/total)*100).toFixed(1); return +p>8?p+"%":""; })
+        .transition().duration(1000).delay(400).style("opacity",1);
+
+      g.append("text").attr("text-anchor","middle").attr("dy","0.35em")
+        .style("fill","var(--muted)").style("font-size","9px")
+        .text(selectedCountry ? selectedCountry.slice(0,10) : "Europa avg");
+    }
+
+    function updateLineChart(){
+      if(!selectedCountry) return;
+      const svg=d3.select("#lineSvg"); svg.selectAll("*").remove();
+      const data=cleanedData.filter(d=>d.country===selectedCountry&&d.sex===currentSex);
+      const m={top:24,right:40,bottom:72,left:60};
+      const lW=1100,lH=320;
+      svg.attr("viewBox",`0 0 ${lW+m.left+m.right} ${lH+m.top+m.bottom}`);
+      const g=svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+
+      const x=d3.scaleLinear().domain(d3.extent(data,d=>d.year)).range([0,lW]);
+      const y=d3.scaleLinear().domain([0,d3.max(data,d=>d.unemploymentRate)*1.12]).range([lH,0]);
+
+      g.append("g").selectAll("line").data(y.ticks(6)).enter().append("line")
+        .attr("x1",0).attr("x2",lW).attr("y1",d=>y(d)).attr("y2",d=>y(d))
+        .attr("stroke","rgba(100,116,139,0.16)").attr("stroke-width",1);
+      const yearTicks = data.map(d=>d.year);
+      g.append("g").selectAll("line.gx").data(yearTicks).enter().append("line")
+        .attr("x1",d=>x(d)).attr("x2",d=>x(d)).attr("y1",0).attr("y2",lH)
+        .attr("stroke","rgba(100,116,139,0.10)").attr("stroke-width",1);
+
+      g.append("g").attr("transform",`translate(0,${lH})`)
+        .call(d3.axisBottom(x).tickValues(yearTicks).tickFormat(d3.format("d")))
+        .selectAll("text")
+        .style("fill","var(--muted)").style("font-size","11px")
+        .attr("dy","1.1em").attr("transform","rotate(-35)").style("text-anchor","end");
+      g.append("g").call(d3.axisLeft(y).ticks(6).tickFormat(d=>d+"%"))
+        .selectAll("text").style("fill","var(--muted)").style("font-size","12px");
+      g.selectAll(".domain,.tick line").attr("stroke","rgba(100,116,139,0.18)");
+
+      g.append("text").attr("x",-lH/2).attr("y",-44).attr("transform","rotate(-90)")
+        .attr("text-anchor","middle").style("fill","var(--muted)").style("font-size","11px")
+        .text("Stopa nezaposlenosti (%)");
+
+      const area=d3.area().x(d=>x(d.year)).y0(lH).y1(d=>y(d.unemploymentRate)).curve(d3.curveMonotoneX);
+      g.append("path").datum(data).attr("fill","rgba(56,189,248,0.08)").attr("d",area);
+
+      const line=d3.line().x(d=>x(d.year)).y(d=>y(d.unemploymentRate)).curve(d3.curveMonotoneX);
+      const lp=g.append("path").datum(data).attr("fill","none").attr("stroke","var(--accent-m)").attr("stroke-width",2.5).attr("d",line);
+      const len=lp.node().getTotalLength();
+      lp.attr("stroke-dasharray",`${len} ${len}`).attr("stroke-dashoffset",len)
+        .transition().duration(900).ease(d3.easeLinear).attr("stroke-dashoffset",0);
+
+      g.selectAll("circle.ldot").data(data).enter().append("circle").attr("class","ldot")
+        .attr("cx",d=>x(d.year)).attr("cy",d=>y(d.unemploymentRate)).attr("r",5)
+        .attr("fill","var(--accent-m)").attr("stroke","var(--bg)").attr("stroke-width",2)
+        .on("mouseover",(ev,d)=>showTip(ev,`<div class="scatter-tip"><b>${d.year}</b>: ${d.unemploymentRate.toFixed(1)}%</div>`))
+        .on("mouseout",hideTip);
+
+      g.selectAll("text.lval").data(data.filter(d=>d.year!==currentYear)).enter().append("text").attr("class","lval")
+        .attr("x",d=>x(d.year)).attr("y",d=>y(d.unemploymentRate)-12)
+        .attr("text-anchor","middle").style("fill","var(--muted)").style("font-size","12px").style("font-weight","600")
+        .text(d=>d.unemploymentRate.toFixed(1)+"%");
+
+      const cy=data.find(d=>d.year===currentYear);
+      if(cy){
+        g.append("line")
+          .attr("x1",x(cy.year)).attr("x2",x(cy.year)).attr("y1",0).attr("y2",lH)
+          .attr("stroke","rgba(124,58,237,0.58)").attr("stroke-width",1).attr("stroke-dasharray","4 3");
+        g.append("circle").attr("cx",x(cy.year)).attr("cy",y(cy.unemploymentRate)).attr("r",9)
+          .attr("fill","var(--accent-t)").attr("stroke","#f5f3ff").attr("stroke-width",3);
+        g.append("text").attr("x",x(cy.year)).attr("y",y(cy.unemploymentRate)-22)
+          .attr("text-anchor","middle").style("fill","var(--accent-t)").style("font-size","15px").style("font-weight","bold")
+          .text(cy.unemploymentRate.toFixed(1)+"%");
+      }
+    }
+
+    function updateScatterChart(){
+      const svg=d3.select("#scatterSvg"); svg.selectAll("*").remove();
+
+      const countries=[...new Set(cleanedData.map(d=>d.country))];
+      const scatter=countries.map(c=>{
+        const m=cleanedData.find(d=>d.country===c&&d.year===currentYear&&d.sex==="Males");
+        const f=cleanedData.find(d=>d.country===c&&d.year===currentYear&&d.sex==="Females");
+        if(!m||!f) return null;
+        return {country:c, male:m.unemploymentRate, female:f.unemploymentRate};
+      }).filter(Boolean);
+
+      const m={top:24,right:40,bottom:56,left:62};
+      const sW=860,sH=360;
+      svg.attr("viewBox",`0 0 ${sW+m.left+m.right} ${sH+m.top+m.bottom}`);
+      const g=svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+
+      const maxVal=Math.max(d3.max(scatter,d=>d.male),d3.max(scatter,d=>d.female))*1.08;
+      const x=d3.scaleLinear().domain([0,maxVal]).range([0,sW]);
+      const y=d3.scaleLinear().domain([0,maxVal]).range([sH,0]);
+
+      g.append("g").selectAll("line.gx").data(x.ticks(6)).enter().append("line")
+        .attr("x1",d=>x(d)).attr("x2",d=>x(d)).attr("y1",0).attr("y2",sH)
+        .attr("stroke","rgba(100,116,139,0.16)").attr("stroke-width",1);
+      g.append("g").selectAll("line.gy").data(y.ticks(6)).enter().append("line")
+        .attr("x1",0).attr("x2",sW).attr("y1",d=>y(d)).attr("y2",d=>y(d))
+        .attr("stroke","rgba(100,116,139,0.16)").attr("stroke-width",1);
+
+      g.append("g").attr("transform",`translate(0,${sH})`).call(d3.axisBottom(x).ticks(6).tickFormat(d=>d+"%"))
+        .selectAll("text").style("fill","var(--muted)").style("font-size","10px");
+      g.append("g").call(d3.axisLeft(y).ticks(6).tickFormat(d=>d+"%"))
+        .selectAll("text").style("fill","var(--muted)").style("font-size","10px");
+      g.selectAll(".domain,.tick line").attr("stroke","rgba(100,116,139,0.18)");
+
+      g.append("text").attr("x",sW/2).attr("y",sH+44)
+        .attr("text-anchor","middle").style("fill","var(--muted)").style("font-size","11px")
+        .text("Stopa nezaposlenosti — Muškarci (%)");
+      g.append("text").attr("transform","rotate(-90)")
+        .attr("x",-sH/2).attr("y",-46)
+        .attr("text-anchor","middle").style("fill","var(--muted)").style("font-size","11px")
+        .text("Stopa nezaposlenosti — Žene (%)");
+
+      g.append("polygon")
+        .attr("points",[[x(0),y(0)],[x(maxVal),y(maxVal)],[x(0),y(maxVal)]].map(p=>p.join(",")).join(" "))
+        .attr("fill","rgba(251,113,133,0.04)");
+      g.append("polygon")
+        .attr("points",[[x(0),y(0)],[x(maxVal),y(maxVal)],[x(maxVal),y(0)]].map(p=>p.join(",")).join(" "))
+        .attr("fill","rgba(56,189,248,0.04)");
+
+      g.append("line")
+        .attr("x1",x(0)).attr("y1",y(0)).attr("x2",x(maxVal)).attr("y2",y(maxVal))
+        .attr("stroke","rgba(51,65,85,0.28)").attr("stroke-width",1.4).attr("stroke-dasharray","5 5");
+      g.append("text").attr("x",x(maxVal)-8).attr("y",y(maxVal)-8)
+        .style("fill","var(--dim)").style("font-size","9px").attr("text-anchor","end")
+        
+
+      const diffs=scatter.map(d=>Math.abs(d.female-d.male));
+      const meanD=d3.mean(diffs), stdD=d3.deviation(diffs)||1;
+      const isOutlier=d=>Math.abs(d.female-d.male)>meanD+1.4*stdD;
+
+      g.selectAll("circle.sdot").data(scatter).enter().append("circle").attr("class","sdot")
+        .attr("cx",d=>x(d.male)).attr("cy",d=>y(d.female))
+        .attr("r",d=>d.country===selectedCountry?8:4.5)
+        .attr("fill",d=>{
+          if(d.country===selectedCountry) return "var(--accent-t)";
+          return d.female>d.male?"var(--accent-f)":"var(--accent-m)";
+        })
+        .attr("opacity",d=>d.country===selectedCountry?1:0.70)
+        .attr("stroke",d=>d.country===selectedCountry?"rgba(15,23,42,0.35)":"transparent")
+        .attr("stroke-width",1.5)
+        .on("mouseover",(ev,d)=>{
+          d3.select(ev.currentTarget).attr("r",d.country===selectedCountry?11:7).attr("opacity",1);
+          showTip(ev,`<div class="scatter-tip"><b>${d.country}</b><br>♂ ${d.male.toFixed(1)}% &nbsp; ♀ ${d.female.toFixed(1)}%<br>Δ ${(d.female-d.male>0?"+":"")+(d.female-d.male).toFixed(1)} pp</div>`);
+        })
+        .on("mouseout",(ev,d)=>{
+          d3.select(ev.currentTarget).attr("r",d.country===selectedCountry?8:4.5).attr("opacity",d.country===selectedCountry?1:0.70);
+          hideTip();
+        });
+
+      g.selectAll("text.slbl").data(scatter.filter(d=>isOutlier(d)||d.country===selectedCountry)).enter()
+        .append("text").attr("class","slbl")
+        .attr("x",d=>x(d.male)+9).attr("y",d=>y(d.female)-5)
+        .style("fill",d=>d.country===selectedCountry?"var(--accent-t)":"var(--muted)")
+        .style("font-size","9px")
+        .text(d=>d.country);
+    }
+
+    const zoom = d3.zoom().scaleExtent([1,9]).on("zoom",(ev)=>{
+      mapSvg.selectAll("path").attr("transform",ev.transform);
+    });
+    mapSvg.call(zoom);
+
+    slider.on("input",function(){
+      currentYear=+this.value;
+      yearLabel.text(currentYear);
+      updateAll();
+    });
+
+    d3.selectAll(".pill").on("click",function(){
+      currentSex=d3.select(this).attr("data-sex");
+      d3.selectAll(".pill").classed("active",false);
+      d3.select(this).classed("active",true);
+      updateAll();
+    });
+
+    d3.select("#sortDesc").on("click",()=>{ sortOrder="desc"; updateBarChart(); });
+    d3.select("#sortAsc").on("click",()=>{ sortOrder="asc"; updateBarChart(); });
+
+    d3.select("#closeCountry").on("click",()=>{
+      selectedCountry=null; currentZoom=null;
+      mapSvg.transition().duration(600).call(zoom.transform,d3.zoomIdentity);
+      d3.select("#linePanel").style("display","none");
+      d3.select("#barPanel").style("display","block");
+      d3.select("#chipName").text("—");
+      updateAll();
+    });
+
+    d3.select("#playPause").on("click",function(){
+      isPlaying=!isPlaying;
+      this.textContent = isPlaying ? "⏸ Pauza" : "▶ Pokreni animaciju";
+      if(isPlaying){
+        animationInterval=setInterval(()=>{
+          const idx=years.indexOf(currentYear);
+          currentYear=years[(idx+1)%years.length];
+          slider.property("value",currentYear);
+          yearLabel.text(currentYear);
+          updateAll();
+        },1400);
+      } else {
+        clearInterval(animationInterval);
+        document.getElementById("heroYear").classList.remove("playing");
+      }
+    });
+
+    updateAll();
+
+  }).catch(err=>console.error("Greška:",err));
+</script>
+</body>
+</html>
